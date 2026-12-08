@@ -1,6 +1,6 @@
 import type { Locale } from '../../../../../packages/contracts/src/models.js';
 import type { StoredRequest } from './types.js';
-import { NOT_BOOKING, PRICE_NOTE, RESPONSE_TIME, dateText, escapeHtml as e, linePrice, stayText, totalText, unlinked } from './format.js';
+import { NOT_BOOKING, PRICE_NOTE, PRIVACY_FOOTER, RESPONSE_TIME, dateText, escapeHtml as e, linePrice, stayText, totalText, unlinked } from './format.js';
 
 export type OutgoingEmail = {
   from:string; to:string[]; replyTo:string; subject:string; html:string; text:string;
@@ -31,7 +31,7 @@ export function internalEmail(request:StoredRequest,pdf:Uint8Array,from:string,t
   const html=shell(`<p style="margin:0 0 4px;color:#8F691F;font-size:12px;letter-spacing:1px">NUEVA SOLICITUD · ${e(request.code)}</p><h1 style="margin:0 0 16px;font-size:20px">${e(request.guest.name)}</h1>
 <p style="margin:0 0 4px">Correo: <a href="mailto:${e(request.guest.email)}">${e(request.guest.email)}</a></p><p style="margin:0 0 4px">WhatsApp: ${e(request.guest.phone)}</p><p style="margin:0 0 4px">Idioma: ${request.locale==='es'?'español':'inglés'}</p><p style="margin:0 0 16px">${e(where)}</p>
 ${request.notes?`<p style="margin:0 0 16px;padding:12px;background:#F8F6FA;white-space:pre-wrap">${e(request.notes)}</p>`:''}${table(items,'es')}
-<p style="margin:16px 0 4px;font-size:16px"><strong>Total estimado: ${e(totalText(request.totals,'es'))}</strong></p><p style="margin:0;color:#5F5668;font-size:12px">El PDF adjunto tiene el detalle. Responder a este correo escribe al cliente.</p>`);
+<p style="margin:16px 0 4px;font-size:16px"><strong>Total estimado: ${e(totalText(request.totals,'es'))}</strong></p><p style="margin:0 0 8px;color:#5F5668;font-size:12px">El PDF adjunto tiene el detalle. Responder a este correo escribe al cliente.</p><p style="margin:0;color:#8F691F;font-size:12px">Datos personales protegidos por la Ley 8968: uso confidencial y solo para esta solicitud. Consentimiento aceptado (aviso ${e(request.privacyVersion)}). Si las notas traen datos de salud, bórralos y coordínalo por teléfono.</p>`);
   const text=[`Nueva solicitud ${request.code}`,`Cliente: ${request.guest.name}`,`Correo: ${request.guest.email}`,`WhatsApp: ${request.guest.phone}`,where,request.notes?`Notas: ${request.notes}`:'','',
     ...items.map(r=>`- ${r.title} (${r.option}) · ${r.date} · ${r.travelers} pers. · ${r.unit} = ${r.total}`),'',`Total estimado: ${totalText(request.totals,'es')}`].filter(v=>v!==undefined).join('\n');
   return {from,to,replyTo:request.guest.email,subject:`Solicitud ${request.code} · ${request.guest.name} · ${request.lines.length} servicio${request.lines.length===1?'':'s'}`,html,text,
@@ -49,7 +49,7 @@ export function guestEmail(request:StoredRequest,from:string,replyTo:string):Out
 <p style="margin:0 0 16px">${e(t.when)}: ${e(stayText({...request,property:request.property?{...request.property,name:unlinked(request.property.name)}:null},l))}</p>${table(items,l)}
 <p style="margin:16px 0 8px;font-size:16px"><strong>${e(t.total)}: ${e(totalText(request.totals,l))}</strong></p>
 <p style="margin:0 0 8px;font-weight:bold">${e(NOT_BOOKING[l])}</p><p style="margin:0 0 8px;color:#5F5668;font-size:13px">${e(PRICE_NOTE[l])}</p><p style="margin:0 0 16px;color:#5F5668;font-size:13px">${e(RESPONSE_TIME[l])}</p>
-<p style="margin:0;color:#8A8192;font-size:12px">${e(t.foot)}</p>`);
-  const text=[t.hi,'',t.intro,'',`${t.code}: ${request.code}`,`${t.when}: ${stayText(request,l)}`,'',...items.map(r=>`- ${r.title} (${r.option}) · ${r.date} · ${r.unit} = ${r.total}`),'',`${t.total}: ${totalText(request.totals,l)}`,'',NOT_BOOKING[l],PRICE_NOTE[l],RESPONSE_TIME[l],'',t.foot].join('\n');
+<p style="margin:0 0 8px;color:#8A8192;font-size:12px">${e(t.foot)}</p><p style="margin:0;color:#8A8192;font-size:11px">${e(PRIVACY_FOOTER[l])}</p>`);
+  const text=[t.hi,'',t.intro,'',`${t.code}: ${request.code}`,`${t.when}: ${stayText(request,l)}`,'',...items.map(r=>`- ${r.title} (${r.option}) · ${r.date} · ${r.unit} = ${r.total}`),'',`${t.total}: ${totalText(request.totals,l)}`,'',NOT_BOOKING[l],PRICE_NOTE[l],RESPONSE_TIME[l],'',t.foot,'',PRIVACY_FOOTER[l]].join('\n');
   return {from,to:[request.guest.email],replyTo,subject:t.subject,html,text,idempotencyKey:`${request.code}-guest`};
 }

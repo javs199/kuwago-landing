@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import type { StoredRequest } from './types.js';
-import { NOT_BOOKING, PRICE_NOTE, dateText, linePrice, totalText } from './format.js';
+import { CONTROLLER, NOT_BOOKING, PRICE_NOTE, dateText, linePrice, totalText } from './format.js';
 
 const PURPLE=rgb(0x20/255,0,0x37/255);const GOLD=rgb(0xD1/255,0xAD/255,0x66/255);const DARK_GOLD=rgb(0x8F/255,0x69/255,0x1F/255);
 const INK=rgb(0.13,0.1,0.16);const MUTED=rgb(0.38,0.34,0.42);const LINE=rgb(0.86,0.83,0.89);const BAND=rgb(0xF8/255,0xF6/255,0xFA/255);
@@ -72,6 +72,8 @@ export async function renderRequestPdf(request:StoredRequest):Promise<Uint8Array
   const total=safe(totalText(request.totals,'es'));
   text('Total estimado',M,11,bold);page.drawText(total,{x:W-M-bold.widthOfTextAtSize(total,12),y,size:12,font:bold,color:PURPLE});y-=24;
   for(const l of wrap(PRICE_NOTE.es,regular,8.5,W-2*M)){ensure(12);text(l,M,8.5,regular,MUTED);y-=12;}
+  y-=6;
+  for(const l of wrap(`Documento confidencial con datos personales (Ley 8968). Uso exclusivo para gestionar esta solicitud con los proveedores de los servicios pedidos. Consentimiento aceptado el ${request.createdAt.slice(0,10)} (aviso ${request.privacyVersion}). Responsable: ${CONTROLLER}.`,regular,8,W-2*M)){ensure(12);text(l,M,8,regular,DARK_GOLD);y-=11;}
   const pages=doc.getPages();
   pages.forEach((p,i)=>{const label=`Grupo Kuwago · ${request.code} · ${i+1}/${pages.length}`;p.drawText(safe(label),{x:W/2-regular.widthOfTextAtSize(safe(label),7.5)/2,y:28,size:7.5,font:regular,color:MUTED});});
   return doc.save({useObjectStreams:false});

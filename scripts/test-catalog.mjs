@@ -316,7 +316,8 @@ test('service request: two form variants, dates, address for in-villa services a
   const yes = {...base,staying:'yes',property:'villa-maya',stayFrom:'2026-12-20',stayTo:'2026-12-27'};
   const ok = buildRequest(yes,cart,catalog,{locale:'es',turnstileToken:'tok',now});
   assert.equal(ok.error,null);
-  assert.deepEqual(Object.keys(ok.payload).sort(),['guest','items','locale','notes','privacyAccepted','propertySlug','stayFrom','stayTo','stayingWithUs','turnstileToken','website']);
+  assert.deepEqual(Object.keys(ok.payload).sort(),['guest','items','locale','notes','privacyAccepted','privacyVersion','propertySlug','stayFrom','stayTo','stayingWithUs','turnstileToken','website']);
+  assert.equal(ok.payload.privacyVersion,'2026-12-08');
   assert.equal(ok.payload.notes,'Hola');
   assert.equal(buildRequest({...yes,stayTo:'2026-12-20'},cart,catalog,{turnstileToken:'t',now}).error,'errStay');
   assert.equal(buildRequest({...yes,property:''},cart,catalog,{turnstileToken:'t',now}).error,'errRequired');
@@ -337,6 +338,6 @@ test('service request: two form variants, dates, address for in-villa services a
 test('service request: cart restore and API error mapping', () => {
   assert.deepEqual(restoreCart('{bad'),[]);
   assert.deepEqual(restoreCart(JSON.stringify([{id:'a',revisionId:'b',optionId:'c',date:'',travelers:2,price:999},{id:'<x>',revisionId:'b',optionId:'c',date:'',travelers:2},{id:'a',revisionId:'b',optionId:'c',date:'2026-02-30',travelers:2}])),[{id:'a',revisionId:'b',optionId:'c',date:'',travelers:2}]);
-  assert.equal(requestErrorKey(409,'cart_changed'),'errChanged');assert.equal(requestErrorKey(429),'errTooMany');assert.equal(requestErrorKey(403,'turnstile_failed'),'errTurnstile');
+  assert.equal(requestErrorKey(409,'cart_changed'),'errChanged');assert.equal(requestErrorKey(409,'privacy_outdated'),'errPrivacy');assert.equal(requestErrorKey(429),'errTooMany');assert.equal(requestErrorKey(403,'turnstile_failed'),'errTurnstile');
   assert.equal(requestErrorKey(422,'address_required'),'errAddress');assert.equal(requestErrorKey(503,'requests_unavailable'),'errServer');
 });

@@ -15,6 +15,8 @@ CREATE TABLE service_requests (
   lines_json TEXT NOT NULL CHECK(json_valid(lines_json) AND json_type(lines_json) = 'array'),
   totals_json TEXT NOT NULL CHECK(json_valid(totals_json) AND json_type(totals_json) = 'object'),
   payload_json TEXT NOT NULL CHECK(json_valid(payload_json) AND json_type(payload_json) = 'object'),
+  privacy_version TEXT NOT NULL CHECK(length(privacy_version) BETWEEN 1 AND 20),
+  consent_at TEXT NOT NULL,
   email_status TEXT NOT NULL DEFAULT 'pending' CHECK(email_status IN ('pending','sent','failed','skipped')),
   guest_email_status TEXT NOT NULL DEFAULT 'pending' CHECK(guest_email_status IN ('pending','sent','failed','skipped')),
   email_attempts INTEGER NOT NULL DEFAULT 0 CHECK(email_attempts >= 0),

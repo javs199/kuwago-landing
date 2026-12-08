@@ -7,7 +7,7 @@ export type ServiceRequestInput = {
   stayingWithUs:boolean;
   propertySlug:string|null; stayFrom:string|null; stayTo:string|null;
   serviceFrom:string|null; serviceTo:string|null; address:string|null;
-  notes:string; turnstileToken:string; honeypot:string;
+  notes:string; turnstileToken:string; honeypot:string; privacyVersion:string;
   items:RequestItemInput[];
 };
 export type PricedLine = {
@@ -26,4 +26,5 @@ export type StoredRequest = {
   stayingWithUs:boolean; property:{ slug:string; name:string }|null;
   stayFrom:string|null; stayTo:string|null; serviceFrom:string|null; serviceTo:string|null; address:string|null;
   notes:string; lines:PricedLine[]; totals:RequestTotals;
+  privacyVersion:string;
 };

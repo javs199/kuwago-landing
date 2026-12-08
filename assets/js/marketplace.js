@@ -313,7 +313,7 @@ import { buildRequest, needsAddress, requestErrorKey, restoreCart, CART_KEY } fr
         return;
       }
       setStatus(requestErrorKey(response.status, body.error));
-      if (response.status === 409) { $('mp-request').close(); void refreshCatalog(); }
+      if (response.status === 409 && body.error !== 'privacy_outdated') { $('mp-request').close(); void refreshCatalog(); }
     } catch { setStatus('errServer'); }
     finally { sending = false; submit.disabled = false; submit.textContent = t('requestSend'); if (!$('mp-request-form').hidden) void renderTurnstile(); }
   }

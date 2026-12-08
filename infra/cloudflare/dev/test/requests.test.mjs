@@ -15,9 +15,9 @@ const catalog={schemaVersion:1,source:'api',categories:[{id:'cat1',slug:'spa',tr
 ]};
 const properties=[{slug:'villa-maya',kind:'managed',sortOrder:1,location:null,maxGuests:null,bedrooms:null,bathrooms:null,airbnbUrl:null,translations:{es:{name:'Villa Maya',tagline:'',description:''},en:{name:'Villa Maya',tagline:'',description:''}}}];
 const staying=(patch={})=>({locale:'es',guest:{name:'Ana Pérez',email:'Ana@Example.com',phone:'+506 8888 0000'},stayingWithUs:true,propertySlug:'villa-maya',stayFrom:'2026-12-20',stayTo:'2026-12-27',
-  notes:'Aniversario',privacyAccepted:true,turnstileToken:'ok',website:'',items:[{id:'svc-spa',revisionId:'rev-spa',optionId:'o60',date:'2026-12-22',travelers:2},{id:'svc-tour',revisionId:'rev-tour',optionId:'ot',date:'',travelers:4}],...patch});
+  notes:'Aniversario',privacyAccepted:true,privacyVersion:'2026-12-08',turnstileToken:'ok',website:'',items:[{id:'svc-spa',revisionId:'rev-spa',optionId:'o60',date:'2026-12-22',travelers:2},{id:'svc-tour',revisionId:'rev-tour',optionId:'ot',date:'',travelers:4}],...patch});
 const visitor=(patch={})=>({locale:'en',guest:{name:'John Doe',email:'john@example.com',phone:'+1 415 555 0100'},stayingWithUs:false,serviceFrom:'2026-12-10',serviceTo:'2026-12-12',address:'Uvita, Casa Azul',
-  notes:'',privacyAccepted:true,turnstileToken:'ok',website:'',items:[{id:'svc-spa',revisionId:'rev-spa',optionId:'o60',date:'2026-12-11',travelers:1}],...patch});
+  notes:'',privacyAccepted:true,privacyVersion:'2026-12-08',turnstileToken:'ok',website:'',items:[{id:'svc-spa',revisionId:'rev-spa',optionId:'o60',date:'2026-12-11',travelers:1}],...patch});
 
 function setup(db,{failSend=false,turnstile=true}={}){
   const sent=[];let fail=failSend;
@@ -50,6 +50,9 @@ test('service requests: storage, server pricing, PDF and both emails',async t=>{
       assert.deepEqual(guest.to,['ana@example.com']);assert.equal(guest.attachments,undefined);assert.match(guest.subject,/Recibimos tu solicitud/);
       assert.match(guest.html,/no es una reserva ni un cobro/);assert.doesNotMatch(guest.html,/Aniversario/,'notes never echoed to guest');
       assert.match(guest.html,/24 a 48 horas/);
+      assert.match(guest.html,/GRUPO KUWAGO DE UVITA SRL/);assert.match(guest.text,/carabaovilla@gmail\.com/);
+      assert.equal(row.privacy_version,'2026-12-08');assert.equal(row.consent_at,row.created_at);
+      assert.match(internal.html,/Ley 8968/);
     });
     await t.test('visitor: English confirmation, address kept, in-property service requires address',async()=>{
       const s=setup(db);
@@ -68,6 +71,8 @@ test('service requests: storage, server pricing, PDF and both emails',async t=>{
         visitor({serviceFrom:'2026-12-01',serviceTo:'2026-12-03'}),visitor({serviceTo:'2026-12-09'})])
         assert.equal((await s.post(body,ip)).status,422,JSON.stringify(body).slice(0,120));
       assert.equal((await s.post(staying({propertySlug:'casa-inexistente'}),ip)).status,422);
+      const old=await s.post(staying({privacyVersion:'2025-01-01'}),ip);assert.equal(old.status,409);assert.equal(old.body.error,'privacy_outdated');
+      assert.equal((await s.post(staying({privacyVersion:undefined}),ip)).status,409);
       assert.equal((await s.post(staying({items:[{id:'svc-spa',revisionId:'old-rev',optionId:'o60',date:'',travelers:2}]}),ip)).status,409);
       assert.equal((await s.post(staying({items:[{id:'svc-spa',revisionId:'rev-spa',optionId:'missing',date:'',travelers:2}]}),ip)).status,409);
       assert.equal((await s.post('{bad',ip)).status,422);

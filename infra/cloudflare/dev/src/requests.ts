@@ -122,10 +122,10 @@ export function createRequestsWorker(deps:RequestsDependencies=defaultDependenci
         let stored:StoredRequest|undefined;
         for(let attempt=0;attempt<3&&!stored;attempt++){
           const candidate:StoredRequest={id,code:requestCode(now),createdAt:iso(now),locale:input.locale,guest:input.guest,stayingWithUs:input.stayingWithUs,property,
-            stayFrom:input.stayFrom,stayTo:input.stayTo,serviceFrom:input.serviceFrom,serviceTo:input.serviceTo,address:input.address,notes:input.notes,lines,totals};
+            stayFrom:input.stayFrom,stayTo:input.stayTo,serviceFrom:input.serviceFrom,serviceTo:input.serviceTo,address:input.address,notes:input.notes,lines,totals,privacyVersion:input.privacyVersion};
           try{
-            await env.DB.prepare(`INSERT INTO service_requests(id,public_code,created_at,locale,guest_name,guest_email,guest_phone,staying_with_us,property_slug,stay_from,stay_to,service_from,service_to,service_address,notes,lines_json,totals_json,payload_json,email_status,guest_email_status,ip_hash,guest_email_hash)
-              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?)`).bind(id,candidate.code,candidate.createdAt,candidate.locale,input.guest.name,input.guest.email,input.guest.phone,input.stayingWithUs?1:0,input.propertySlug,input.stayFrom,input.stayTo,input.serviceFrom,input.serviceTo,input.address,input.notes,JSON.stringify(lines),JSON.stringify(totals),JSON.stringify(candidate),guestStatus,ipHash,guestHash).run();
+            await env.DB.prepare(`INSERT INTO service_requests(id,public_code,created_at,locale,guest_name,guest_email,guest_phone,staying_with_us,property_slug,stay_from,stay_to,service_from,service_to,service_address,notes,lines_json,totals_json,payload_json,privacy_version,consent_at,email_status,guest_email_status,ip_hash,guest_email_hash)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?)`).bind(id,candidate.code,candidate.createdAt,candidate.locale,input.guest.name,input.guest.email,input.guest.phone,input.stayingWithUs?1:0,input.propertySlug,input.stayFrom,input.stayTo,input.serviceFrom,input.serviceTo,input.address,input.notes,JSON.stringify(lines),JSON.stringify(totals),JSON.stringify(candidate),input.privacyVersion,candidate.createdAt,guestStatus,ipHash,guestHash).run();
             stored=candidate;
           }catch(error){if(!/UNIQUE/i.test(String((error as Error).message)))throw error;}
         }

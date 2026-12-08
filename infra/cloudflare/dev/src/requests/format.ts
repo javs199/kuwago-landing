@@ -1,6 +1,14 @@
 import type { Locale } from '../../../../../packages/contracts/src/models.js';
 import type { PricedLine, RequestTotals, StoredRequest } from './types.js';
 
+// Law 8968: identity of the data controller and how to exercise rights. PRIVACY_VERSION must match the landing's notice.
+export const PRIVACY_VERSION='2026-12-08';
+export const CONTROLLER='GRUPO KUWAGO DE UVITA SRL, cédula jurídica 3-102-798991, San Josecito, Uvita, Osa, Puntarenas, Costa Rica';
+export const PRIVACY_EMAIL='carabaovilla@gmail.com';
+export const PRIVACY_FOOTER:Record<Locale,string>={
+  es:`Responsable de tus datos: ${CONTROLLER}. Puedes acceder, corregir o borrar tus datos, o retirar tu consentimiento, sin costo, escribiendo a ${PRIVACY_EMAIL}; respondemos en 5 días hábiles (Ley 8968).`,
+  en:`Data controller: ${CONTROLLER}. You can access, correct or delete your data, or withdraw your consent, free of charge, by writing to ${PRIVACY_EMAIL}; we answer within 5 business days (Costa Rica Law 8968).`,
+};
 export const RESPONSE_TIME:Record<Locale,string>={es:'Tiempo estimado de respuesta: 24 a 48 horas hábiles.',en:'Estimated response time: 24 to 48 business hours.'};
 export const PRICE_NOTE:Record<Locale,string>={
   es:'Precios estimados en USD, sujetos a disponibilidad del proveedor. Impuestos por confirmar. Kuwago te contactará para confirmar antes de cualquier pago.',

@@ -48,4 +48,4 @@ El Worker público del catálogo no necesita redeploy: la extracción de `public
 - El PDF usa Helvetica estándar: tildes y ñ funcionan; los emojis se reemplazan por "?".
 - Resend gratis: 3 000 correos/mes y 100/día. Cada solicitud usa 2.
 - Hay 2 servicios publicados en el catálogo: hay que publicar más para que la función se use.
-- El texto del aviso de privacidad es un borrador; lo valida el cliente.
+- Ley 8968: el aviso, el consentimiento y su registro están en el código (ver spec 024, D8). Quedan fuera del código: el procedimiento de borrado a pedido (fila en D1, los dos Gmail y el log de Resend) en 5 días hábiles, la cláusula de confidencialidad con proveedores y la confirmación del abogado sobre PRODHAB. Si cambia el texto del aviso, subir `PRIVACY_VERSION` en `assets/js/service-request.js` y en `src/requests/format.ts` a la vez.

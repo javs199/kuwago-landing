@@ -1,10 +1,11 @@
 import { ApiFailure } from '../catalog/errors.js';
 import { costaRicaDay } from '../../../../../packages/contracts/src/public.js';
 import type { RequestItemInput, ServiceRequestInput } from './types.js';
+import { PRIVACY_VERSION } from './format.js';
 
 const MAX_DAYS_AHEAD=548; // about 18 months
 const MAX_RANGE_DAYS=90;
-const keys=['locale','guest','stayingWithUs','propertySlug','stayFrom','stayTo','serviceFrom','serviceTo','address','notes','privacyAccepted','turnstileToken','website','items'];
+const keys=['locale','guest','stayingWithUs','propertySlug','stayFrom','stayTo','serviceFrom','serviceTo','address','notes','privacyAccepted','privacyVersion','turnstileToken','website','items'];
 const fail=(code='invalid_request'):never=>{throw new ApiFailure(422,code);};
 const isObject=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 // Removes control characters (keeps line breaks only where allowed) and trims.
@@ -40,6 +41,8 @@ export function parseServiceRequest(value:unknown,now:Date=new Date()):ServiceRe
   const v=value as Record<string,unknown>;
   if(v.locale!=='es'&&v.locale!=='en')fail();
   if(v.privacyAccepted!==true)fail('privacy_required');
+  // Consent is only valid for the notice the person actually saw.
+  if(v.privacyVersion!==PRIVACY_VERSION)throw new ApiFailure(409,'privacy_outdated');
   if(typeof v.stayingWithUs!=='boolean')fail();
   if(!isObject(v.guest)||Object.keys(v.guest).some(k=>!['name','email','phone'].includes(k)))fail();
   const g=v.guest as Record<string,unknown>;
@@ -67,5 +70,5 @@ export function parseServiceRequest(value:unknown,now:Date=new Date()):ServiceRe
   const from=stayFrom??serviceFrom!,to=stayTo??serviceTo!;
   const items=(v.items as unknown[]).map(item);
   for(const row of items)if(row.date!==''){const d=day(row.date);if(d<today||d<from||d>to)fail('item_date_out_of_range');}
-  return {locale:v.locale as 'es'|'en',guest:{name,email,phone},stayingWithUs:v.stayingWithUs as boolean,propertySlug,stayFrom,stayTo,serviceFrom,serviceTo,address,notes,turnstileToken,honeypot,items};
+  return {locale:v.locale as 'es'|'en',guest:{name,email,phone},stayingWithUs:v.stayingWithUs as boolean,propertySlug,stayFrom,stayTo,serviceFrom,serviceTo,address,notes,turnstileToken,honeypot,privacyVersion:PRIVACY_VERSION,items};
 }

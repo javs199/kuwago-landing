@@ -3,6 +3,8 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const validDay = value => DAY.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0,10) === value;
 export const costaRicaToday = (now = new Date()) => new Date(now.getTime() - 6 * 3600000).toISOString().slice(0,10);
 export const CART_KEY = 'kuwago.cart.v1';
+// Version of the privacy notice shown in the form (Law 8968). Change it together with the Worker's PRIVACY_VERSION.
+export const PRIVACY_VERSION = '2026-12-08';
 
 /** Restores a cart saved in sessionStorage, keeping only well-formed lines. */
 export function restoreCart(text) {
@@ -55,7 +57,7 @@ export function buildRequest(form, cart, catalog, { locale, turnstileToken = '',
   const payload = {
     locale: locale === 'es' ? 'es' : 'en', guest:{ name, email, phone }, stayingWithUs: staying,
     ...(staying ? { propertySlug: form.property, stayFrom: form.stayFrom, stayTo: form.stayTo } : { serviceFrom: form.from, serviceTo: form.to, address: (form.address || '').trim() }),
-    notes: (form.notes || '').trim(), privacyAccepted: true, turnstileToken, website: form.website || '',
+    notes: (form.notes || '').trim(), privacyAccepted: true, privacyVersion: PRIVACY_VERSION, turnstileToken, website: form.website || '',
     items: cart.map(({id,revisionId,optionId,date,travelers}) => ({id,revisionId,optionId,date,travelers})),
   };
   return { error:null, field:null, payload };
@@ -63,6 +65,7 @@ export function buildRequest(form, cart, catalog, { locale, turnstileToken = '',
 
 /** Maps an API answer to an i18n key. */
 export function requestErrorKey(status, code) {
+  if (status === 409 && code === 'privacy_outdated') return 'errPrivacy';
   if (status === 409) return 'errChanged';
   if (status === 429) return 'errTooMany';
   if (status === 403 && code === 'turnstile_failed') return 'errTurnstile';
