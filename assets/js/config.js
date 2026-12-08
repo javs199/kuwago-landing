@@ -29,5 +29,5 @@ window.KUWAGO_ACCESS = {
 // the "Contact concierge" link as the only action. The Turnstile site key is public by design.
 window.KUWAGO_REQUESTS_API = {
   baseUrl: "",
-  turnstileSiteKey: "",
+  turnstileSiteKey: "0x4AAAAAAGmp1fdGlrjiSIsH",
 };
