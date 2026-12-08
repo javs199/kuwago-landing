@@ -36,6 +36,10 @@
     {
       "file": "0009_properties.sql",
       "sha256": "c0c3ea3ec623cc5de65c4aaa7ec7ccfc8d7d7c7b1790a4a7ebc83800e2e1449a"
+    },
+    {
+      "file": "0010_service_requests.sql",
+      "sha256": "4e189a8922ffb8d13c5a45e3c3fadd30ab9a301ae5ae95e1c9ba6634148f00bc"
     }
   ]
 }

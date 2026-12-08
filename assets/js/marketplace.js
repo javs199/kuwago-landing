@@ -1,4 +1,5 @@
 import { createApiCatalogAdapter, createStaticCatalogAdapter, loadCatalog, toMarketplaceCard, cartAvailability, salePrice, cartTotals } from './catalog-adapter.js';
+import { buildRequest, needsAddress, requestErrorKey, restoreCart, CART_KEY } from './service-request.js';
 
 (() => {
   // With a configured public API the page shows only published services (or an error/empty state), never Stitch examples.
@@ -6,7 +7,12 @@ import { createApiCatalogAdapter, createStaticCatalogAdapter, loadCatalog, toMar
   const adapter = apiBase ? createApiCatalogAdapter(apiBase) : createStaticCatalogAdapter();
   const expectedSource = apiBase ? 'api' : 'static_reference';
   const $ = id => document.getElementById(id);
-  const cart = [];
+  const storage = (() => { try { return window.sessionStorage; } catch { return null; } })();
+  // The cart survives a reload within the same tab; it is never sent anywhere until the guest submits a request.
+  const cart = restoreCart(storage?.getItem(CART_KEY));
+  const requestApi = (window.KUWAGO_REQUESTS_API?.baseUrl || '').replace(/\/+$/,'');
+  const turnstileSiteKey = window.KUWAGO_REQUESTS_API?.turnstileSiteKey || '';
+  const requestsEnabled = Boolean(apiBase && requestApi && turnstileSiteKey);
   let data = { services: [], categories: [] }, catalog = null, loadState = 'loading';
   let activeCategory = 'all', activeService = null, editing = null;
   let language = document.documentElement.lang;
@@ -145,6 +151,8 @@ import { createApiCatalogAdapter, createStaticCatalogAdapter, loadCatalog, toMar
     $('mp-results').textContent = services.length ? `${services.length} ${t('results')}` : t(data.services.length ? 'noResults' : 'emptyCatalog');
   }
   function renderCart() {
+    try { storage?.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* private mode or full storage: keep the in-memory cart */ }
+    updateRequestButton();
     $('mp-count').textContent = String(cart.length); $('mp-cart-items').replaceChildren();
     if (!cart.length) $('mp-cart-items').append(el('p',t('empty')));
     const totals = cartTotals(cart,catalog); renderSummary(totals);
@@ -209,6 +217,114 @@ import { createApiCatalogAdapter, createStaticCatalogAdapter, loadCatalog, toMar
       updateDialogMeta(chosenOption);
       $('mp-options').querySelector('[type="submit"]').textContent = t(editing === null ? 'add' : 'save');
     }
+  });
+  // ---- Service request (spec 024): no payment, the cart is sent to Kuwago as a request. ----
+  function updateRequestButton() {
+    const open = $('mp-request-open'); if (!open) return;
+    open.hidden = !requestsEnabled; $('mp-contact-link').classList.toggle('mp-secondary', requestsEnabled);
+    $('mp-cart-note').setAttribute('data-i18n', requestsEnabled ? 'mp.cartNoteRequest' : 'mp.cartNote');
+    $('mp-cart-note').textContent = t(requestsEnabled ? 'cartNoteRequest' : 'cartNote');
+    open.disabled = !(loadState === 'ready' && cart.length && cart.every(item => cartAvailability(item,catalog) === 'available'));
+  }
+  let properties = null, turnstileToken = '', turnstileWidget = null, sending = false;
+  const field = id => $(id);
+  const staying = () => document.querySelector('input[name="mp-staying"]:checked')?.value || '';
+  function setStatus(key) { const status = $('mp-request-status'); status.textContent = key ? t(key) : ''; status.classList.toggle('mp-error', Boolean(key)); }
+  function renderPropertyOptions() {
+    const select = field('mp-req-property'); const current = select.value;
+    const first = select.options[0]; select.replaceChildren(first); first.textContent = t('propertyChoose');
+    for (const property of properties || []) { const option = el('option', property.translations[lang()].name); option.value = property.slug; select.append(option); }
+    select.value = current;
+  }
+  async function loadPropertyList() {
+    if (properties) return;
+    try {
+      const response = await fetch(`${apiBase}/v1/properties`, { credentials:'omit', cache:'no-store', headers:{Accept:'application/json'}, signal:AbortSignal.timeout(5000) });
+      if (response.ok) properties = (await response.json()).properties;
+    } catch { properties = null; }
+    renderPropertyOptions();
+  }
+  function renderRequestSummary() {
+    const box = $('mp-request-summary'); box.replaceChildren();
+    const totals = cartTotals(cart,catalog);
+    cart.forEach((item,index) => {
+      const service = data.services.find(row => row.id === item.id); const option = service?.options?.find(row => row.id === item.optionId);
+      const line = totals.lines[index]; const row = el('div');
+      const name = `${service?.[lang()].title || item.id}${option ? ` · ${option[lang()]?.name || option.translations?.[lang()]?.name || ''}` : ''}`;
+      const amount = line.status === 'priced' ? `${line.kind === 'from' ? `${t('from')} ` : ''}${money({currency:line.currency,amountMinor:line.totalMinor})}` : t('quote');
+      row.append(el('span', `${name} (${item.travelers})`), el('span', amount)); box.append(row);
+    });
+    const total = el('div','','mp-total'); total.append(el('strong', t('total')), el('strong', $('mp-total-value').textContent)); box.append(total);
+  }
+  function syncStayMode() {
+    const mode = staying();
+    $('mp-staying-fields').hidden = mode !== 'yes'; $('mp-visitor-fields').hidden = mode !== 'no';
+    const required = needsAddress(cart,catalog);
+    field('mp-req-address').required = required;
+    const hint = $('mp-req-address-hint'); hint.setAttribute('data-i18n', required ? 'mp.addressRequired' : 'mp.addressOptional'); hint.textContent = t(required ? 'addressRequired' : 'addressOptional');
+  }
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    return new Promise((resolve, reject) => {
+      let script = document.getElementById('mp-turnstile-script');
+      if (!script) { script = document.createElement('script'); script.id = 'mp-turnstile-script'; script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; script.async = true; document.head.append(script); }
+      script.addEventListener('load', () => window.turnstile ? resolve(window.turnstile) : reject(new Error('turnstile')), { once:true });
+      script.addEventListener('error', () => reject(new Error('turnstile')), { once:true });
+    });
+  }
+  async function renderTurnstile() {
+    try {
+      const turnstile = await loadTurnstile();
+      if (turnstileWidget !== null) { turnstile.reset(turnstileWidget); turnstileToken = ''; return; }
+      turnstileWidget = turnstile.render('#mp-turnstile', { sitekey:turnstileSiteKey, language:lang(), theme:document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+        callback:token => { turnstileToken = token; }, 'expired-callback':() => { turnstileToken = ''; }, 'error-callback':() => { turnstileToken = ''; } });
+    } catch { setStatus('errServer'); }
+  }
+  function openRequest() {
+    if (!requestsEnabled || $('mp-request-open').disabled) return;
+    $('mp-request-form').hidden = false; $('mp-request-done').hidden = true; setStatus('');
+    const dates = cart.map(item => item.date).filter(Boolean).sort();
+    for (const id of ['mp-req-stay-from','mp-req-from']) if (!field(id).value && dates.length) field(id).value = dates[0];
+    for (const id of ['mp-req-stay-to','mp-req-to']) if (!field(id).value && dates.length) field(id).value = dates.at(-1);
+    renderRequestSummary(); syncStayMode(); $('mp-request').showModal();
+    void loadPropertyList(); void renderTurnstile();
+  }
+  async function submitRequest(event) {
+    event.preventDefault(); if (sending) return;
+    const values = { staying:staying(), property:field('mp-req-property').value, stayFrom:field('mp-req-stay-from').value, stayTo:field('mp-req-stay-to').value,
+      from:field('mp-req-from').value, to:field('mp-req-to').value, address:field('mp-req-address').value, name:field('mp-req-name').value, email:field('mp-req-email').value,
+      phone:field('mp-req-phone').value, notes:field('mp-req-notes').value, website:field('mp-req-website').value, privacy:field('mp-req-privacy').checked };
+    const built = buildRequest(values, cart, catalog, { locale:lang(), turnstileToken });
+    document.querySelectorAll('#mp-request-form [aria-invalid]').forEach(node => node.removeAttribute('aria-invalid'));
+    if (built.error) {
+      setStatus(built.error);
+      const target = built.field === 'mp-staying' ? document.querySelector('input[name="mp-staying"]') : built.field && field(built.field);
+      if (target) { target.setAttribute('aria-invalid','true'); target.focus?.(); }
+      return;
+    }
+    sending = true; const submit = $('mp-request-submit'); submit.disabled = true; submit.textContent = t('sending'); setStatus('');
+    try {
+      const response = await fetch(`${requestApi}/v1/service-requests`, { method:'POST', credentials:'omit', cache:'no-store', headers:{'Content-Type':'application/json',Accept:'application/json'}, body:JSON.stringify(built.payload), signal:AbortSignal.timeout(20000) });
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 201 && typeof body.requestId === 'string') {
+        $('mp-request-code').textContent = body.requestId; $('mp-request-form').hidden = true; $('mp-request-done').hidden = false; $('mp-request-done').focus();
+        cart.length = 0; renderCart();
+        for (const id of ['mp-req-notes','mp-req-website']) field(id).value = '';
+        return;
+      }
+      setStatus(requestErrorKey(response.status, body.error));
+      if (response.status === 409 && body.error !== 'privacy_outdated') { $('mp-request').close(); void refreshCatalog(); }
+    } catch { setStatus('errServer'); }
+    finally { sending = false; submit.disabled = false; submit.textContent = t('requestSend'); if (!$('mp-request-form').hidden) void renderTurnstile(); }
+  }
+  $('mp-request-open').addEventListener('click', openRequest);
+  $('mp-request-close').addEventListener('click', () => $('mp-request').close());
+  $('mp-request-done-close').addEventListener('click', () => $('mp-request').close());
+  document.querySelectorAll('input[name="mp-staying"]').forEach(radio => radio.addEventListener('change', syncStayMode));
+  $('mp-request-form').addEventListener('submit', submitRequest);
+  document.addEventListener('kuwago:language', () => {
+    updateRequestButton();
+    if ($('mp-request').open) { renderPropertyOptions(); renderRequestSummary(); syncStayMode(); }
   });
   void refreshCatalog();
 })();

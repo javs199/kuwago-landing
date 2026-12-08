@@ -305,3 +305,39 @@ test('cart summary shows subtotal, total + taxes, line amount and keeps pending 
     dom.window.close();
   }
 });
+
+// Spec 024: service request form helpers.
+import { buildRequest, needsAddress, requestErrorKey, restoreCart } from '../assets/js/service-request.js';
+test('service request: two form variants, dates, address for in-villa services and payload shape', () => {
+  const now = new Date('2026-12-08T20:00:00Z');
+  const catalog = {services:[{id:'spa',options:[{id:'o1',venue:'in_property'}]},{id:'tour',options:[{id:'o2',venue:'off_property'}]}]};
+  const cart = [{id:'spa',revisionId:'r1',optionId:'o1',date:'2026-12-22',travelers:2}];
+  const base = {name:'Ana Pérez',email:'ana@example.com',phone:'+506 8888 0000',privacy:true,notes:' Hola ',website:''};
+  const yes = {...base,staying:'yes',property:'villa-maya',stayFrom:'2026-12-20',stayTo:'2026-12-27'};
+  const ok = buildRequest(yes,cart,catalog,{locale:'es',turnstileToken:'tok',now});
+  assert.equal(ok.error,null);
+  assert.deepEqual(Object.keys(ok.payload).sort(),['guest','items','locale','notes','privacyAccepted','privacyVersion','propertySlug','stayFrom','stayTo','stayingWithUs','turnstileToken','website']);
+  assert.equal(ok.payload.privacyVersion,'2026-12-08');
+  assert.equal(ok.payload.notes,'Hola');
+  assert.equal(buildRequest({...yes,stayTo:'2026-12-20'},cart,catalog,{turnstileToken:'t',now}).error,'errStay');
+  assert.equal(buildRequest({...yes,property:''},cart,catalog,{turnstileToken:'t',now}).error,'errRequired');
+  assert.equal(buildRequest({...yes,stayFrom:'2026-12-23'},cart,catalog,{turnstileToken:'t',now}).error,'errItemDate');
+  assert.equal(buildRequest({...yes,phone:'12'},cart,catalog,{turnstileToken:'t',now}).error,'errPhone');
+  assert.equal(buildRequest({...yes,privacy:false},cart,catalog,{turnstileToken:'t',now}).error,'errRequired');
+  assert.equal(buildRequest(yes,cart,catalog,{turnstileToken:'',now}).error,'errTurnstile');
+  const no = {...base,staying:'no',from:'2026-12-21',to:'2026-12-23',address:''};
+  assert.equal(needsAddress(cart,catalog),true);
+  assert.equal(buildRequest(no,cart,catalog,{turnstileToken:'t',now}).error,'errAddress');
+  const visitor = buildRequest({...no,address:'Uvita, casa azul'},cart,catalog,{locale:'en',turnstileToken:'t',now});
+  assert.equal(visitor.error,null);assert.equal(visitor.payload.stayingWithUs,false);assert.equal(visitor.payload.propertySlug,undefined);assert.equal(visitor.payload.address,'Uvita, casa azul');
+  const tour = [{id:'tour',revisionId:'r2',optionId:'o2',date:'',travelers:3}];
+  assert.equal(needsAddress(tour,catalog),false);assert.equal(buildRequest(no,tour,catalog,{turnstileToken:'t',now}).error,null);
+  assert.equal(buildRequest({...no,from:'2026-12-01'},tour,catalog,{turnstileToken:'t',now}).error,'errPast');
+  assert.equal(buildRequest({...base,staying:''},cart,catalog,{turnstileToken:'t',now}).error,'errRequired');
+});
+test('service request: cart restore and API error mapping', () => {
+  assert.deepEqual(restoreCart('{bad'),[]);
+  assert.deepEqual(restoreCart(JSON.stringify([{id:'a',revisionId:'b',optionId:'c',date:'',travelers:2,price:999},{id:'<x>',revisionId:'b',optionId:'c',date:'',travelers:2},{id:'a',revisionId:'b',optionId:'c',date:'2026-02-30',travelers:2}])),[{id:'a',revisionId:'b',optionId:'c',date:'',travelers:2}]);
+  assert.equal(requestErrorKey(409,'cart_changed'),'errChanged');assert.equal(requestErrorKey(409,'privacy_outdated'),'errPrivacy');assert.equal(requestErrorKey(429),'errTooMany');assert.equal(requestErrorKey(403,'turnstile_failed'),'errTurnstile');
+  assert.equal(requestErrorKey(422,'address_required'),'errAddress');assert.equal(requestErrorKey(503,'requests_unavailable'),'errServer');
+});
