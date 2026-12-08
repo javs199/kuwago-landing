@@ -1,0 +1,39 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kuwago-requests-development",
+  "account_id": "7a8bcd7992a3de359d2aff87df2fb693",
+  "main": "src/requests.ts",
+  "compatibility_date": "2026-10-24",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "APP_ENV": "development",
+    "ALLOWED_ORIGINS": "https://grupokuwago.com,https://www.grupokuwago.com,http://127.0.0.1:4173,http://localhost:4173",
+    "MAIL_FROM": "Kuwago Concierge <solicitudes@send.grupokuwago.com>",
+    "GUEST_EMAIL_DAILY_LIMIT": "50"
+  },
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kuwago-admin-db-development",
+      "database_id": "c5cfbe44-4fd0-4c2a-83c1-b833935534ba"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PUBLICATION",
+      "bucket_name": "kuwago-media-development"
+    }
+  ],
+  "services": [
+    {
+      "binding": "CATALOG_BARRIER",
+      "service": "kuwago-catalog-barrier-development"
+    }
+  ]
+}

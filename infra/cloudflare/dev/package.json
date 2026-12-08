@@ -7,6 +7,8 @@
     "dev": "node scripts/local.mjs dev",
     "dev:public": "node scripts/local.mjs dev-public",
     "validate:public": "node scripts/local.mjs validate-public",
+    "validate:requests": "node node_modules/wrangler/bin/wrangler.js deploy --dry-run --outdir .wrangler/dry-run-requests --config wrangler.requests.development.json",
+    "test:requests": "node --test --test-force-exit test/requests.test.mjs",
     "migrate:local": "node scripts/local.mjs migrate",
     "verify:migrations": "node scripts/local.mjs migrate-verify",
     "migrations:list:local": "node scripts/local.mjs list",
@@ -46,6 +48,7 @@
     "node": ">=22.0.0"
   },
   "dependencies": {
-    "jose": "6.2.13"
+    "jose": "6.2.13",
+    "pdf-lib": "1.17.1"
   }
 }

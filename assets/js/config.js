@@ -24,3 +24,10 @@ window.KUWAGO_PAGES = {
 window.KUWAGO_ACCESS = {
   admin: "https://kuwago-admin-api-development.ch-jesus-99.workers.dev/",
 };
+
+// Service requests (spec 024): Worker that stores the cart request and emails Kuwago. Leave both empty to keep
+// the "Contact concierge" link as the only action. The Turnstile site key is public by design.
+window.KUWAGO_REQUESTS_API = {
+  baseUrl: "",
+  turnstileSiteKey: "",
+};

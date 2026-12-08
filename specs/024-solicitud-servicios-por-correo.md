@@ -1,6 +1,6 @@
 # Spec 024 — Solicitud de servicios por correo (sin pago)
 
-- **Estado:** lista (JV respondió las decisiones el 2026-12-08)
+- **Estado:** en revisión (código listo el 2026-12-08; sin deploy ni migración remota)
 - **Ejecuta:** Claude Code (Worker, D1, correo, secretos) · Codex o Antigravity (formulario de la landing, si JV lo prefiere)
 - **Revisa:** Antigravity (`/revisar-diff`); si ejecutó Antigravity, revisa Codex
 - **Diseño:** n/a. Se reutiliza el diálogo existente del marketplace (`#mp-dialog`, `.mp-panel`, `.mp-button`). Sin pantalla en `design/`: JV decidió el 2026-12-08 hacer primero la función y ajustar el diseño después.
@@ -58,17 +58,18 @@ Pregunta obligatoria: **"¿Te hospedas con nosotros?"** (Sí / No).
 - Recomendado (pequeño): guardar el carrito en `sessionStorage` para que no se pierda al recargar.
 
 ## Archivos que toca
-- (Nuevo) `infra/cloudflare/dev/src/requests.ts` — endpoint de solicitudes.
-- (Nuevo) `infra/cloudflare/dev/src/requests/pdf.ts`, `email.ts`, `validate.ts` — PDF, envío, validación.
+- (Nuevo) `infra/cloudflare/dev/src/requests.ts` — Worker de solicitudes (fetch + cron).
+- (Nuevos) `infra/cloudflare/dev/src/requests/{types,validate,pricing,format,pdf,email}.ts` — validación, precios, textos, PDF y correos.
 - (Nuevo) `infra/cloudflare/dev/src/catalog/public-snapshot.ts` — lectura verificada del snapshot, extraída de `public.ts`.
 - `infra/cloudflare/dev/src/public.ts` — usa la función extraída, sin cambio de comportamiento.
-- (Nuevo) `infra/cloudflare/dev/wrangler.requests.development.json` — sin secretos (los secretos van con `wrangler secret put`).
-- `infra/cloudflare/dev/package.json` + lockfile — `pdf-lib`; scripts `dev:requests`, `validate:requests`.
+- (Nuevo) `infra/cloudflare/dev/wrangler.requests.development.json` — sin secretos.
+- `infra/cloudflare/dev/package.json` + lockfile — `pdf-lib` 1.17.1; scripts `validate:requests`, `test:requests`.
+- `infra/cloudflare/dev/scripts/build.mjs` — entrada `requests`.
 - (Nuevo) `infra/cloudflare/dev/test/requests.test.mjs` — pruebas.
 - (Nuevo) `packages/database/migrations/0010_service_requests.sql` + `migrations.sha256.json`.
-- `packages/contracts/src/public.ts` — esquema `ServiceRequestInput` / respuesta (y su copia generada en `assets/js/contracts/`).
-- `concierge-marketplace.html`, `assets/js/marketplace.js`, `assets/js/marketplace-data.js`, `assets/js/config.js`, `assets/css/marketplace.css`, `scripts/test-catalog.mjs`.
-- `docs/DEV-SOLICITUDES.md` — informe (alcance, evidencia, GO/NO-GO, pruebas, límites).
+- `concierge-marketplace.html`, `assets/js/marketplace.js`, (nuevo) `assets/js/service-request.js`, `assets/js/marketplace-data.js`, `assets/js/config.js`, `assets/css/marketplace.css`.
+- `scripts/test-catalog.mjs`, `scripts/eslint.catalog.config.mjs`, `package.json` (lint del archivo nuevo).
+- (Nuevo) `docs/DEV-SOLICITUDES.md` — informe y pasos de despliegue.
 
 ## Restricciones
 - No tocar admin, `wrangler.development.json`, migraciones 0001–0009 ni sus hashes.
@@ -80,18 +81,19 @@ Pregunta obligatoria: **"¿Te hospedas con nosotros?"** (Sí / No).
 - Orden de despliegue cuando JV lo autorice: respaldo D1 → 0010 → Worker de solicitudes → prueba con correo real → landing (archivos sueltos por el conector, con respaldo previo).
 
 ## Criterio de verificación
-- [ ] Backend: `typecheck`, `lint`, `build` y `test` de `infra/cloudflare/dev` pasan (salvo los 59 fallos ya conocidos por `policy.mjs`, que se reportan aparte).
-- [ ] Pruebas: solicitud válida (variante Sí y variante No) → 201, fila en D1, correo interno con PDF y confirmación al huésped; variante Sí sin propiedad o con salida ≤ llegada → 422; variante No con propiedad → se ignora; 3ª confirmación a la misma dirección en 24 h → no se envía; precio manipulado en el navegador → se ignora y se usa el del catálogo; `revisionId` vieja → 409; sin Turnstile o token inválido → 403; trampa llena → 201 falso sin correo; 6ª solicitud desde la misma IP → 429; correo caído → 201 y `email_status='failed'`; cron reintenta.
-- [ ] PDF abre en Chrome, Acrobat y el visor de Gmail móvil; tildes y ñ correctas.
-- [ ] Landing: `npm run build`, `check`, `test:catalog`, `test:assets`, `lint:catalog` pasan.
-- [ ] Manual en local: enviar una solicitud de 2 servicios llega a los destinatarios; ES/EN, claro/oscuro, 390 px.
+- [x] Backend: `typecheck`, `lint`, `build` pasan; `test` igual que antes del cambio (84 fallos preexistentes idénticos, de scripts Windows/DPAPI y `policy.mjs`) + 8 pruebas nuevas en verde.
+- [x] Pruebas: solicitud válida (variante Sí y variante No) → 201, fila en D1, correo interno con PDF y confirmación al huésped; variante Sí sin propiedad o con salida ≤ llegada → 422; variante No con propiedad → se ignora; 3ª confirmación a la misma dirección en 24 h → no se envía; precio manipulado en el navegador → se ignora y se usa el del catálogo; `revisionId` vieja → 409; sin Turnstile o token inválido → 403; trampa llena → 201 falso sin correo; 6ª solicitud desde la misma IP → 429; correo caído → 201 y `email_status='failed'`; cron reintenta.
+- [ ] PDF abre en Chrome, Acrobat y el visor de Gmail móvil; tildes y ñ correctas. (Verificado con pdf-lib y Poppler; falta abrirlo en Gmail móvil con un correo real.)
+- [x] Landing: `npm run build`, `check`, `test:catalog`, `test:assets`, `lint:catalog` pasan.
+- [x] Playwright de punta a punta con el Worker real y D1 local (correo simulado): 2 servicios, dos variantes, ES/EN, claro/oscuro, 390 px sin scroll horizontal.
+- [ ] Prueba con Resend real tras el deploy.
 - [ ] `verify:isolation` del admin sigue pasando.
 
 ## Decisiones de JV (2026-12-08)
 - **D1 · Proveedor:** Resend. JV ya tiene la cuenta. Falta verificar el dominio de envío (registros DNS en Hostinger) y crear la API key.
 - **D2 · Remitente:** `solicitudes@send.grupokuwago.com`, nombre "Kuwago Concierge" (propuesto, se ajusta al dominio que JV verifique en Resend).
 - **D3 · Formulario:** dos variantes según "¿Te hospedas con nosotros?" (ver "Formulario").
-- **D4 · Destinatarios:** variable `REQUEST_RECIPIENTS` con los dos Gmail (JV y `nahomysoraca@gmail.com`). Configurarlos desde el admin queda para una spec posterior.
+- **D4 · Destinatarios:** secreto `REQUEST_RECIPIENTS` con los dos Gmail (JV y Nahomy); va como secreto y no como variable porque el repo es público. Configurarlos desde el admin queda para una spec posterior.
 - **D5 · Reintentos:** cron cada 5 min, hasta 5 intentos por correo (propuesto; JV no objetó).
 - **D6 · Copia al huésped:** sí, correo de confirmación sin PDF, con los límites de "Confirmación al huésped".
 - **D7 · Textos:** sin garantía de 24 h. Se usa "Tiempo estimado de respuesta: 24 a 48 horas hábiles" (texto editable en `marketplace-data.js` y en la plantilla). "Precios estimados en USD, sujetos a disponibilidad del proveedor. Impuestos por confirmar. Kuwago te contactará para confirmar antes de cualquier pago."
@@ -104,6 +106,12 @@ Pregunta obligatoria: **"¿Te hospedas con nosotros?"** (Sí / No).
 - Worker separado del catálogo público para que este siga siendo de solo lectura y sin secretos.
 - Precios recalculados en servidor: el PDF no puede depender de lo que mande el navegador.
 - Guardar en D1 antes de enviar el correo: el correo es la notificación, D1 es el registro.
+- No se tocó `packages/contracts`: el esquema de la solicitud vive en el Worker (`requests/validate.ts`) y en `service-request.js`, porque la landing no necesita el contrato generado y así no cambia `assets/js/contracts/`.
+- Límites por IP y por correo con consultas a D1 en vez del binding de Rate Limiting: es determinista, se prueba en local y no agrega configuración.
+- `REQUEST_RECIPIENTS` y `MAIL_REPLY_TO` son secretos de Wrangler, no variables: el repo es público y no deben quedar correos personales en él.
+- Código de solicitud `KW-AAAAMMDD-XXXXX` (5 caracteres sin ambiguos), fecha de Costa Rica.
+- Si el catálogo está vacío o el API no está configurado, la landing mantiene "Contactar al concierge" como única acción.
+- Se agregó `sessionStorage` para el carrito (se conserva al recargar en la misma pestaña).
 
 ## Resultado de la revisión
 <!-- La herramienta revisora pega aquí su veredicto. -->
